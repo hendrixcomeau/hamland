@@ -6,6 +6,8 @@ A cozy, open-world 3D hamster simulator for the browser, built with **Three.js +
 You're a hamster loose in an endless wild garden, seen at hamster scale. Grass towers over you, sunflowers
 are skyscrapers, and a pebble is a boulder. Forage seeds, stuff your cheeks (they hold 40), and haul the hoard home to your log.
 
+**[Play HamLand](https://d1nrx2f0fwhk5o.cloudfront.net/)**
+
 Play solo, or with up to 7 friends: press **K** to host a game (private: share your code; or public: anyone can find it in the list) or join one. No game server needed. See [Multiplayer](#multiplayer-k) and [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 ## Quick start
