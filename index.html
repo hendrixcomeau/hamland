@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HamLand by Hendrix Comeau – Free 3D Hamster Adventure Game</title>
+    <meta name="description" content="HamLand is a free 3D hamster game by Hendrix Comeau that you play in your browser. Explore an endless garden at hamster scale, stuff your cheeks with seeds, battle rats in a hamster ball, fly planes, dance and play online with friends. No download." />
+    <meta name="author" content="Hendrix Comeau" />
+    <meta name="keywords" content="Hendrix Comeau, HamLand by Hendrix, hamster game, browser game, free online game, 3D game, multiplayer, hamster ball, open world, HamLand" />
+    <meta name="theme-color" content="#7cb342" />
+    <link rel="canonical" href="https://d1nrx2f0fwhk5o.cloudfront.net/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Link previews (Facebook, Discord, iMessage, Slack…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HamLand" />
+    <meta property="og:title" content="HamLand by Hendrix Comeau – Free 3D Hamster Adventure Game" />
+    <meta property="og:description" content="HamLand is a free 3D hamster game by Hendrix Comeau that you play in your browser. Explore an endless garden at hamster scale, stuff your cheeks with seeds, battle rats in a hamster ball, fly planes, dance and play online with friends. No download." />
+    <meta property="og:url" content="https://d1nrx2f0fwhk5o.cloudfront.net/" />
+    <meta property="og:image" content="https://d1nrx2f0fwhk5o.cloudfront.net/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A hamster in tall sunlit grass in HamLand" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="HamLand by Hendrix Comeau – Free 3D Hamster Adventure Game" />
+    <meta name="twitter:description" content="HamLand is a free 3D hamster game by Hendrix Comeau that you play in your browser. Explore an endless garden at hamster scale, stuff your cheeks with seeds, battle rats in a hamster ball, fly planes, dance and play online with friends. No download." />
+    <meta name="twitter:image" content="https://d1nrx2f0fwhk5o.cloudfront.net/og-image.jpg" />
+
+    <!-- Tells Google this page is a game -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "HamLand",
+        "author": { "@type": "Person", "name": "Hendrix Comeau" },
+        "creator": { "@type": "Person", "name": "Hendrix Comeau" },
+        "url": "https://d1nrx2f0fwhk5o.cloudfront.net/",
+        "image": "https://d1nrx2f0fwhk5o.cloudfront.net/og-image.jpg",
+        "description": "HamLand is a free 3D hamster game by Hendrix Comeau that you play in your browser. Explore an endless garden at hamster scale, stuff your cheeks with seeds, battle rats in a hamster ball, fly planes, dance and play online with friends. No download.",
+        "genre": ["Adventure", "Open world", "Action"],
+        "gamePlatform": "Web browser",
+        "applicationCategory": "Game",
+        "operatingSystem": "Any",
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div class="panel stats">
+        <div class="stat" data-stat="energy"><span class="label">Energy</span><div class="bar"><div class="fill"></div></div></div>
+        <div class="mood" id="mood"></div>
+        <div id="status"></div>
+      </div>
+
+      <div class="panel info">
+        <div class="clock"><span id="clock-icon"></span> <span id="clock">--:--</span></div>
+        <div class="row"><span>Cheeks</span><span id="pouch" class="pouch"></span></div>
+        <div class="row"><span>Hoard</span><b id="hoard">0</b></div>
+        <div class="row"><span>Wheel</span><b id="wheel">0 m</b></div>
+      </div>
+
+      <div id="compass"><div id="compass-strip"></div><div class="center-tick"></div></div>
+      <div id="home-dist"></div>
+      <div id="net-badge" class="panel badge"></div>
+      <div id="voice-badge" class="panel"></div>
+      <div id="prompt"></div>
+      <div id="toasts"></div>
+      <div id="sleep-veil"><span>Z z z…</span></div>
+      <div id="danger"></div>
+      <div id="dmg-layer"></div>
+      <div id="scope"><div class="lens"><div class="reticle"><i class="h"></i><i class="v"></i><b></b><span class="mil m1"></span><span class="mil m2"></span><span class="mil m3"></span></div><div id="scope-range">— m</div><div id="scope-time">⏳ SLOW-MO</div></div></div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+      <div id="arsenal"></div>
+      <div id="lock"><i></i><i></i><i></i><i></i></div>
+      <div id="vitals"><div class="vbar hp"><div id="v-hp"></div></div><div class="vbar sh"><div id="v-sh"></div></div></div>
+      <div id="feed"></div>
+      <div id="banner"><div class="b-rar"></div><div class="b-title"></div><div class="b-sub"></div></div>
+      <div id="combat">
+        <div id="charge"></div>
+        <div id="weapons"></div>
+        <div class="cpanel panel">
+          <div class="crow"><span>Armor</span><div class="cbar armor"><div id="cb-armor"></div></div></div>
+          <div class="crow"><span>Health</span><div class="cbar hp"><div id="cb-hp"></div></div></div>
+          <div class="crow heat"><span>Heat</span><div class="cbar heat"><div id="cb-heat"></div></div></div>
+          <div class="cds"><span id="cd-mortar">🌰 Mortar</span><span id="cd-boost">💨 Boost</span><span id="cd-mine">🌵 Burr</span></div>
+          <div class="chelp ball">LMB fire · 1–4 / Q weapon · RMB mortar · F burr mine · Shift boost · Space hop · B exit</div>
+          <div class="chelp car">🧀 W/S drive · mouse or A/D steer · hold E drift · 1–9 your weapons · LMB fire · Shift boost · B exit</div>
+        </div>
+      </div>
+      <div id="customize" class="menu"></div>
+      <div id="journal" class="menu"></div>
+      <div id="dread-fx"><div class="dread-text"></div></div>
+      <div id="boss"><div class="boss-name"></div><div class="boss-bar"><div class="boss-fill"></div></div><div class="boss-army"></div></div>
+      <div id="glide-stam"><span class="gs-label">🪂 Stamina</span><div class="gs-bar"><div class="gs-fill"></div></div><span class="gs-secs"></span></div>
+      <div id="flight-hud">
+        <div class="fh-tape"><div class="fh-ticks"></div><div class="fh-marker"><span class="fh-alt">0</span><small>m</small></div></div>
+        <div class="fh-panel">
+          <div class="fh-title">🪂 FLIGHT</div>
+          <div class="fh-row"><span>Climb</span><b class="fh-vs"></b></div>
+          <div class="fh-row"><span>Airspeed</span><b class="fh-air"></b></div>
+          <div class="fh-row"><span>Heading</span><b class="fh-head"></b></div>
+          <div class="fh-row"><span>Glide ratio</span><b class="fh-glide"></b></div>
+          <div class="fh-row"><span>Highest</span><b class="fh-max"></b></div>
+          <div class="fh-row"><span>Flown</span><b class="fh-dist"></b></div>
+          <div class="fh-row"><span>Time</span><b class="fh-time"></b></div>
+          <div class="fh-row"><span>Home <i class="fh-arrow">⬆</i></span><b class="fh-home"></b></div>
+          <div class="fh-warn"></div>
+        </div>
+      </div>
+      <div id="store" class="menu"></div>
+      <div id="treehouse" class="menu"></div>
+      <div id="arcade" class="menu"></div>
+      <div id="yard" class="menu"></div>
+      <div id="upgrades" class="menu"></div>
+      <div id="multiplayer" class="menu"></div>
+      <div id="arena-pick" class="menu"></div>
+
+      <div id="overlay">
+        <div class="card">
+          <h1>HamLand</h1>
+          <p class="byline">by Hendrix Comeau</p>
+          <p class="sub" id="overlay-sub">Explore the wild garden. Fill your cheeks. Bring the hoard home.</p>
+          <div class="controls">
+            <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Scurry</div>
+            <div><kbd>Shift</kbd> Sprint</div>
+            <div><kbd>Space</kbd> Hop</div>
+            <div><kbd>E</kbd> Interact · sniff · nibble · grab · hold to drink</div>
+            <div><kbd>F</kbd> Flashlight · <kbd>L</kbd> Eat a seed · <kbd>X</kbd> Drop a decoy seed</div>
+            <div><kbd>G</kbd> (hold) Dig for treasure · <kbd>Q</kbd> (hold) Emote wheel: dance!</div>
+            <div><kbd>M</kbd> Build a crate you can stand on</div>
+            <div><kbd>C</kbd> Customize · <kbd>J</kbd> Field journal · <kbd>Y</kbd> Seed Store · <kbd>U</kbd> Upgrade weapons</div>
+            <div><kbd>P</kbd> Plant teleport flag · <kbd>T</kbd> Teleport home / back to your flag</div>
+            <div><kbd>R</kbd> Grappling hook (R / Space to let go) · <kbd>Space</kbd> in mid-air: paraglider</div>
+            <div><kbd>1</kbd>–<kbd>6</kbd> Equip a weapon (find them on the rack at home &amp; in 🎁 crates) · <kbd>LMB</kbd> fire</div>
+            <div><kbd>B</kbd> Battle Ball (or the dock by the burrow) — <kbd>RMB</kbd> mortar · <kbd>F</kbd>/<kbd>L</kbd> mine</div>
+            <div>Seed Sniper (<kbd>8</kbd>): <kbd>RMB</kbd> opens the scope and slows time · <kbd>RMB</kbd> again closes it</div>
+            <div>Underground: <kbd>F</kbd> Light on/off · <kbd>V</kbd> Squeak-sonar · <kbd>Z</kbd> Throw a glowstick · hold <kbd>E</kbd> to mine veins</div>
+            <div><kbd>Mouse</kbd> Look · <kbd>Wheel</kbd> Zoom</div>
+            <div><kbd>O</kbd> Graphics quality · <kbd>H</kbd> Point camera home · <kbd>N</kbd> Mute · <kbd>K</kbd> Multiplayer · <kbd>0</kbd> Mute everyone in voice chat</div>
+            <div><kbd>Esc</kbd> Pause</div>
+          </div>
+          <div class="overlay-actions">
+            <button id="customize-btn" class="ghost">🎨 Customize hamster</button>
+            <button id="store-btn" class="ghost">🛒 Seed Store</button>
+            <button id="mp-btn" class="ghost">🌐 Multiplayer</button>
+            <button id="arena-btn" class="ghost">⚔️ Arena</button>
+            <button id="deep-btn" class="ghost">🚪 Backrooms</button>
+            <button id="play-btn">Click to play</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

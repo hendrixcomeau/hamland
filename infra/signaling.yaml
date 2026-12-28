@@ -1,0 +1,203 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  HamLand - WebRTC signaling (STUB / NOT YET USED BY THE CLIENT).
+  The smallest AWS footprint for P2P multiplayer: API Gateway WebSocket API + one Lambda + one DynamoDB table,
+  all pay-per-request, so it costs ~$0 when idle. Peers use it only to find each other and exchange
+  WebRTC offers/answers/ICE candidates; gameplay traffic goes directly peer-to-peer.
+  Deploy with infra/scripts/deploy-signaling.sh.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: hamster-sim
+  StageName:
+    Type: String
+    Default: prod
+  MaxPeersPerRoom:
+    Type: Number
+    Default: 8
+
+Resources:
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: connectionId
+          AttributeType: S
+        - AttributeName: roomId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: connectionId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byRoom
+          KeySchema:
+            - AttributeName: roomId
+              KeyType: HASH
+          Projection:
+            ProjectionType: KEYS_ONLY
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      Tags:
+        - Key: project
+          Value: !Ref ProjectName
+
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${ProjectName}-signaling'
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+
+  SignalingFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: signaling
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:DeleteItem, dynamodb:Query]
+                Resource:
+                  - !GetAtt ConnectionsTable.Arn
+                  - !Sub '${ConnectionsTable.Arn}/index/*'
+              - Effect: Allow
+                Action: execute-api:ManageConnections
+                Resource: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${StageName}/POST/@connections/*'
+
+  SignalingFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-signaling'
+      Runtime: nodejs22.x
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 10
+      Role: !GetAtt SignalingFunctionRole.Arn
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref ConnectionsTable
+          MAX_PEERS: !Ref MaxPeersPerRoom
+      # Inline so deploys need no build/packaging step. Keep under 4 KB.
+      # Contract matches src/net/SignalingClient.ts.
+      Code:
+        ZipFile: |
+          const D = require('@aws-sdk/client-dynamodb');
+          const A = require('@aws-sdk/client-apigatewaymanagementapi');
+          const db = new D.DynamoDBClient({});
+          const T = process.env.TABLE_NAME;
+          const MAX = Number(process.env.MAX_PEERS || 8);
+          const key = (id) => ({ connectionId: { S: id } });
+          const get = async (id) => (await db.send(new D.GetItemCommand({ TableName: T, Key: key(id) }))).Item;
+          const del = (id) => db.send(new D.DeleteItemCommand({ TableName: T, Key: key(id) }));
+          const roomPeers = async (room) => ((await db.send(new D.QueryCommand({
+            TableName: T, IndexName: 'byRoom', KeyConditionExpression: 'roomId = :r',
+            ExpressionAttributeValues: { ':r': { S: room } } }))).Items || []).map((i) => i.connectionId.S);
+
+          exports.handler = async (event) => {
+            const c = event.requestContext;
+            const id = c.connectionId;
+            const api = new A.ApiGatewayManagementApiClient({ endpoint: `https://${c.domainName}/${c.stage}` });
+            const post = async (to, msg) => {
+              try { await api.send(new A.PostToConnectionCommand({ ConnectionId: to, Data: JSON.stringify(msg) })); }
+              catch (e) { if (e.name === 'GoneException') await del(to); }
+            };
+
+            if (c.routeKey === '$connect') {
+              const room = (event.queryStringParameters || {}).room || '';
+              if (!/^[A-Za-z0-9_-]{1,64}$/.test(room)) return { statusCode: 400 };
+              await db.send(new D.PutItemCommand({ TableName: T, Item: {
+                connectionId: { S: id }, roomId: { S: room },
+                ttl: { N: String(Math.floor(Date.now() / 1000) + 6 * 3600) } } }));
+              return { statusCode: 200 };
+            }
+
+            const me = await get(id);
+            if (c.routeKey === '$disconnect') {
+              if (me) {
+                await del(id);
+                for (const p of await roomPeers(me.roomId.S)) if (p !== id) await post(p, { type: 'peer-left', id });
+              }
+              return { statusCode: 200 };
+            }
+            if (!me) return { statusCode: 410 };
+
+            let body;
+            try { body = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400 }; }
+            const room = me.roomId.S;
+
+            if (body.action === 'join') {
+              const peers = (await roomPeers(room)).filter((p) => p !== id);
+              if (peers.length >= MAX) { await post(id, { type: 'error', message: 'Room is full' }); return { statusCode: 200 }; }
+              await post(id, { type: 'welcome', you: id, peers });
+              for (const p of peers) await post(p, { type: 'peer-joined', id });
+            } else if (body.action === 'signal' && typeof body.to === 'string') {
+              const target = await get(body.to);
+              if (target && target.roomId.S === room) await post(body.to, { type: 'signal', from: id, data: body.data });
+            }
+            return { statusCode: 200 };
+          };
+
+  SignalingInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref SignalingFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*'
+
+  SignalingIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${SignalingFunction.Arn}/invocations'
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      Target: !Sub 'integrations/${SignalingIntegration}'
+
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub 'integrations/${SignalingIntegration}'
+
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $default
+      Target: !Sub 'integrations/${SignalingIntegration}'
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [ConnectRoute, DisconnectRoute, DefaultRoute]
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref StageName
+      AutoDeploy: true
+      # Cheap insurance against abuse running up a bill.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 20
+
+Outputs:
+  SignalingUrl:
+    Description: Put this in .env.local as VITE_SIGNALING_URL
+    Value: !Sub 'wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}'

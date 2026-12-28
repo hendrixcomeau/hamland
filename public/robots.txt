@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://d1nrx2f0fwhk5o.cloudfront.net/sitemap.xml
